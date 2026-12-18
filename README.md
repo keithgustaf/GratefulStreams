@@ -30,15 +30,38 @@ On plain `http://` LAN addresses the app plays and behaves fine, and the in-app 
 
 ### Deploy with GitHub Pages
 
-The repo ships with `.github/workflows/pages.yml`, which publishes **`public/`** to GitHub Pages on every push to `main`. That gives you a free HTTPS URL — ideal for installing the app on an iPhone.
+The repo ships with `.github/workflows/pages.yml`, which publishes **`public/`** to GitHub Pages on every push to `main`.
 
-1. Create a **public** GitHub repo (e.g. `the-other-one`) and push this folder to `main`.
-2. On GitHub, open **Settings → Pages** and set **Build and deployment → Source** to **GitHub Actions**. (The workflow also asks GitHub to enable Pages automatically on the first run.)
-3. Watch the **Actions** tab. When the deploy job finishes, the site is at:
-   `https://<your-username>.github.io/<repo-name>/`
-4. Open that URL in Safari on your iPhone → **Share → Add to Home Screen**.
+- Repository: <https://github.com/keithgustaf/GratefulStreams>
+- Default Pages URL: <https://keithgustaf.github.io/GratefulStreams/>
+- Custom domain: <https://gratefulstreams.com/>
 
-Everything uses relative paths, so the app works correctly from the `/<repo-name>/` subpath. `.cache/` (the ~340 MB raw API cache) is git-ignored and not needed for deployment; only `public/` is published. Re-run `npm run build:index` locally and commit the refreshed `public/data/` to update the live catalog. If you change shell files after the first deploy, bump `CACHE_VERSION` in `public/sw.js` so installed clients refresh.
+**Live site:** <https://gratefulstreams.com/>
+
+1. Push this folder to `main` on `keithgustaf/GratefulStreams`.
+2. On GitHub, open **Settings → Pages** and set **Build and deployment → Source** to **GitHub Actions**. The workflow also tries to enable Pages and set the custom domain automatically; if that API call is rejected, set the custom domain by hand in **Settings → Pages → Custom domain** (`gratefulstreams.com`) and save.
+3. Watch the **Actions** tab. When the deploy job finishes, the default URL is live.
+4. Open the site in Safari on your iPhone → **Share → Add to Home Screen**.
+
+#### Custom domain DNS (Cloudflare)
+
+`gratefulstreams.com` is registered/configured at Cloudflare. Add these records, all set to **DNS only** (grey cloud, *not* proxied) so GitHub can issue its HTTPS certificate:
+
+| Type | Name | Value |
+| --- | --- | --- |
+| `A` | `@` | `185.199.108.153` |
+| `A` | `@` | `185.199.109.153` |
+| `A` | `@` | `185.199.110.153` |
+| `A` | `@` | `185.199.111.153` |
+| `AAAA` | `@` | `2606:50c0:8000::153` |
+| `AAAA` | `@` | `2606:50c0:8001::153` |
+| `AAAA` | `@` | `2606:50c0:8002::153` |
+| `AAAA` | `@` | `2606:50c0:8003::153` |
+| `CNAME` | `www` | `keithgustaf.github.io` |
+
+Remove any conflicting Cloudflare parking/redirect records first. After DNS resolves, return to **Settings → Pages** and enable **Enforce HTTPS**.
+
+Everything uses relative paths, so the app also works from the `/<repo-name>/` subpath on the default Pages URL. `.cache/` (the ~340 MB raw API cache) is git-ignored and not needed for deployment; only `public/` is published. Re-run `npm run build:index` locally and commit the refreshed `public/data/` to update the live catalog. If you change shell files after the first deploy, bump `CACHE_VERSION` in `public/sw.js` so installed clients refresh.
 
 ---
 
