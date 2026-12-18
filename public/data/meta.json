@@ -1,0 +1,197 @@
+{
+  "generated": "2026-12-18T20:46:40.212Z",
+  "shows": 2064,
+  "sources": 18272,
+  "songs": 511,
+  "performances": 38024,
+  "years": [
+    {
+      "year": 1965,
+      "shows": 2,
+      "sources": 2,
+      "rating": 8.604166
+    },
+    {
+      "year": 1966,
+      "shows": 32,
+      "sources": 80,
+      "rating": 9.173083
+    },
+    {
+      "year": 1967,
+      "shows": 23,
+      "sources": 56,
+      "rating": 8.721203
+    },
+    {
+      "year": 1968,
+      "shows": 41,
+      "sources": 125,
+      "rating": 9.181411
+    },
+    {
+      "year": 1969,
+      "shows": 112,
+      "sources": 330,
+      "rating": 8.956852
+    },
+    {
+      "year": 1970,
+      "shows": 103,
+      "sources": 398,
+      "rating": 8.802253
+    },
+    {
+      "year": 1971,
+      "shows": 82,
+      "sources": 363,
+      "rating": 9.106843
+    },
+    {
+      "year": 1972,
+      "shows": 88,
+      "sources": 363,
+      "rating": 9.324472
+    },
+    {
+      "year": 1973,
+      "shows": 75,
+      "sources": 448,
+      "rating": 9.334773
+    },
+    {
+      "year": 1974,
+      "shows": 42,
+      "sources": 324,
+      "rating": 9.351966
+    },
+    {
+      "year": 1975,
+      "shows": 25,
+      "sources": 63,
+      "rating": 8.406416
+    },
+    {
+      "year": 1976,
+      "shows": 45,
+      "sources": 298,
+      "rating": 9.182404
+    },
+    {
+      "year": 1977,
+      "shows": 64,
+      "sources": 419,
+      "rating": 9.320282
+    },
+    {
+      "year": 1978,
+      "shows": 87,
+      "sources": 600,
+      "rating": 9.013555
+    },
+    {
+      "year": 1979,
+      "shows": 79,
+      "sources": 635,
+      "rating": 8.855194
+    },
+    {
+      "year": 1980,
+      "shows": 91,
+      "sources": 797,
+      "rating": 8.972143
+    },
+    {
+      "year": 1981,
+      "shows": 91,
+      "sources": 878,
+      "rating": 8.850309
+    },
+    {
+      "year": 1982,
+      "shows": 63,
+      "sources": 758,
+      "rating": 8.942973
+    },
+    {
+      "year": 1983,
+      "shows": 71,
+      "sources": 1073,
+      "rating": 8.718989
+    },
+    {
+      "year": 1984,
+      "shows": 67,
+      "sources": 1115,
+      "rating": 8.677199
+    },
+    {
+      "year": 1985,
+      "shows": 73,
+      "sources": 1385,
+      "rating": 8.658906
+    },
+    {
+      "year": 1986,
+      "shows": 47,
+      "sources": 692,
+      "rating": 8.213363
+    },
+    {
+      "year": 1987,
+      "shows": 88,
+      "sources": 1028,
+      "rating": 8.615618
+    },
+    {
+      "year": 1988,
+      "shows": 82,
+      "sources": 882,
+      "rating": 8.205559
+    },
+    {
+      "year": 1989,
+      "shows": 78,
+      "sources": 1019,
+      "rating": 8.650749
+    },
+    {
+      "year": 1990,
+      "shows": 78,
+      "sources": 1147,
+      "rating": 8.789448
+    },
+    {
+      "year": 1991,
+      "shows": 78,
+      "sources": 979,
+      "rating": 8.429354
+    },
+    {
+      "year": 1992,
+      "shows": 57,
+      "sources": 575,
+      "rating": 8.280651
+    },
+    {
+      "year": 1993,
+      "shows": 83,
+      "sources": 656,
+      "rating": 8.125041
+    },
+    {
+      "year": 1994,
+      "shows": 85,
+      "sources": 460,
+      "rating": 7.91359
+    },
+    {
+      "year": 1995,
+      "shows": 49,
+      "sources": 343,
+      "rating": 7.5269856
+    }
+  ],
+  "firstShow": "1965-11-01",
+  "lastShow": "1995-07-09"
+}

@@ -1,0 +1,65 @@
+{
+  "name": "The Other One — Grateful Dead Live",
+  "short_name": "The Other One",
+  "description": "A beautiful player and field guide for 2,064 Grateful Dead concerts, 1965–1995. Search by year, city, song, venue or fan rating. Stream every show, keep favorites and listening history.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#08060f",
+  "theme_color": "#08060f",
+  "categories": ["music", "entertainment"],
+  "lang": "en-US",
+  "dir": "ltr",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Search shows & songs",
+      "short_name": "Search",
+      "description": "Search by year, city, song, venue or fan rating",
+      "url": "./#/search",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Browse by year & tour",
+      "short_name": "Browse",
+      "description": "Explore every era of the Dead",
+      "url": "./#/browse",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Library & favorites",
+      "short_name": "Library",
+      "description": "Your favorite shows and songs, history and stats",
+      "url": "./#/library",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

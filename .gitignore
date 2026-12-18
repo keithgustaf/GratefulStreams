@@ -1,0 +1,10 @@
+# dependencies / caches
+node_modules/
+.cache/
+*.log
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

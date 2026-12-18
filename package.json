@@ -1,0 +1,17 @@
+{
+  "name": "the-other-one",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Other One — an iOS-friendly Grateful Dead live-show player and field guide (PWA).",
+  "type": "module",
+  "scripts": {
+    "build:index": "node scripts/build-index.mjs",
+    "build:icons": "node scripts/make-icons.mjs",
+    "build": "node scripts/build-index.mjs && node scripts/make-icons.mjs",
+    "serve": "node scripts/serve.mjs",
+    "start": "node scripts/serve.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
