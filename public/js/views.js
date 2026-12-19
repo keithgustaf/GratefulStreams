@@ -2,7 +2,7 @@
 
 import { icon, bear } from "./icons.js";
 import * as D from "./data.js";
-import { store } from "./store.js";
+import { store, trackKey } from "./store.js";
 import {
   e,
   posterHTML,
@@ -253,6 +253,83 @@ function favoritesBody(favShows, favSongs) {
     </section>`;
 }
 
+// ------------------------------------------------------------------ playlists
+
+const playlistSecs = (pl) => pl.tracks.reduce((n, t) => n + (Number(t.duration) || 0), 0);
+
+function playlistsBody() {
+  const lists = store.playlists;
+  const head = `<div class="lib-section-title">
+      <h2>Playlists <span class="muted" style="font-family:var(--sans);font-size:13px">${lists.length}</span></h2>
+      <button class="link" data-action="new-playlist">New playlist</button>
+    </div>`;
+  if (!lists.length) {
+    return `${head}<div class="panel glass">
+      ${emptyHTML("queue", "No playlists yet", "Collect jams into a playlist and they'll be waiting here whenever you need them.")}
+      <div style="display:flex;justify-content:center;padding-bottom:18px">
+        <button class="btn btn-primary btn-sm" data-action="new-playlist">${icon("plus", "sm")} New playlist</button>
+      </div>
+    </div>`;
+  }
+  const rows = lists
+    .map((pl) => {
+      const secs = playlistSecs(pl);
+      return `<div class="q-line">
+        <a class="q-row" href="#/playlist/${encodeURIComponent(pl.id)}">
+          <span class="q-idx">${icon("queue", "xs")}</span>
+          <span class="q-main">
+            <span class="q-title">${e(pl.name)}</span>
+            <span class="q-sub">${pl.tracks.length} track${pl.tracks.length === 1 ? "" : "s"}${secs ? ` · ${D.fmtDuration(secs)}` : ""}</span>
+          </span>
+          ${icon("chevronRight", "xs")}
+        </a>
+        <button class="q-x" data-action="playlist-play" data-id="${e(pl.id)}" aria-label="Play playlist">${icon("play", "xs")}</button>
+      </div>`;
+    })
+    .join("");
+  return `${head}<div class="panel glass" style="padding:6px 8px">${rows}</div>`;
+}
+
+export function playlistHTML(id) {
+  const pl = store.playlist(id);
+  if (!pl) return null;
+  const secs = playlistSecs(pl);
+  const rows = pl.tracks
+    .map(
+      (t, i) => `<div class="q-line">
+        <button class="q-row" data-action="playlist-play" data-id="${e(pl.id)}" data-index="${i}">
+          <span class="q-idx">${i + 1}</span>
+          <span class="q-main">
+            <span class="q-title">${D.titleHTML(t.title)}</span>
+            <span class="q-sub">${e(t.venue)} · ${e(D.shortDate(t.date))}</span>
+          </span>
+          <span class="q-dur">${D.fmtTime(t.duration)}</span>
+        </button>
+        <button class="q-x" data-action="playlist-remove" data-id="${e(pl.id)}" data-key="${e(trackKey(t))}" aria-label="Remove from playlist">${icon("x", "xs")}</button>
+      </div>`
+    )
+    .join("");
+
+  return `<div class="view view-playlist">
+    <header class="view-head pl-head">
+      <div class="eyebrow">Playlist</div>
+      <h1>${e(pl.name)}</h1>
+      <p>${pl.tracks.length} track${pl.tracks.length === 1 ? "" : "s"}${secs ? ` · ${D.fmtDuration(secs)}` : ""} · kept on this device</p>
+      <div class="show-actions">
+        <button class="btn btn-primary" data-action="playlist-play" data-id="${e(pl.id)}">${icon("play", "sm")} Play</button>
+        <button class="btn btn-ghost" data-action="playlist-shuffle" data-id="${e(pl.id)}">${icon("shuffle", "sm")} Shuffle</button>
+        <button class="btn btn-ghost" data-action="playlist-rename" data-id="${e(pl.id)}">Rename</button>
+        <button class="btn btn-ghost" data-action="playlist-delete" data-id="${e(pl.id)}">${icon("trash", "sm")} Delete</button>
+      </div>
+    </header>
+    ${
+      pl.tracks.length
+        ? `<div class="panel glass" style="padding:6px 8px">${rows}</div>`
+        : `<div class="panel glass">${emptyHTML("queue", "This playlist is empty", "Open a show and tap + next to any track to add it here.")}</div>`
+    }
+  </div>`;
+}
+
 function historyBody(hist) {
   if (!hist.length) {
     return `<div class="panel glass">${emptyHTML(
@@ -349,6 +426,7 @@ export function libraryHTML(tab) {
 
   const tabs = [
     ["favorites", "Favorites", "heart", favShows.length + favSongs.length],
+    ["playlists", "Playlists", "queue", store.playlists.length],
     ["history", "History", "clock", hist.length],
     ["stats", "Stats", "gauge", null],
   ];
@@ -360,7 +438,13 @@ export function libraryHTML(tab) {
     .join("");
 
   const body =
-    tab === "history" ? historyBody(hist) : tab === "stats" ? statsBody() : favoritesBody(favShows, favSongs);
+    tab === "history"
+      ? historyBody(hist)
+      : tab === "stats"
+        ? statsBody()
+        : tab === "playlists"
+          ? playlistsBody()
+          : favoritesBody(favShows, favSongs);
 
   return `<div class="view view-library">
     <header class="view-head">

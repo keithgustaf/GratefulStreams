@@ -289,6 +289,7 @@ export class NowPlayingUI {
         <div class="np-title-row">
           <h2 class="np-title">${D.titleHTML(t.title)}</h2>
           <button class="icon-btn ${fav ? "gold" : ""}" data-action="toggle-fav-song" data-name="${e(prim)}" data-fav-song="${e(prim)}" aria-label="${fav ? "Remove song from favorites" : "Add song to favorites"}">${icon(fav ? "heartFill" : "heart")}</button>
+          <button class="icon-btn" data-action="add-to-playlist" data-scope="np" aria-label="Add to playlist">${icon("plus")}</button>
         </div>
         <a class="np-show" href="#/show/${t.date}">${e(t.venue)} · ${e(D.fullDate(t.date))}</a>
         <div class="np-badges">${rating}${setName}${source}</div>

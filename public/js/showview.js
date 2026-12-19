@@ -83,6 +83,7 @@ export function showHTML(detail, active) {
         <button class="btn btn-primary" data-action="play-show" data-date="${detail.date}">${icon("play", "sm")} Play show</button>
         <button class="btn btn-ghost" data-action="shuffle-show" data-date="${detail.date}">${icon("shuffle", "sm")} Shuffle</button>
         <button class="btn btn-ghost" data-action="queue-show" data-date="${detail.date}">${icon("plus", "sm")} Queue</button>
+        <button class="btn btn-ghost" data-action="add-show-to-playlist" data-date="${detail.date}">${icon("queue", "sm")} Playlist</button>
       </div>
 
       <section class="panel glass">
@@ -146,12 +147,15 @@ export function tracksHTML(tracks) {
 
     const title = D.titleHTML(t.title) + (t.segue ? `<span class="segue" aria-hidden="true">›</span>` : "");
     const badge = t.filler ? `<span class="track-badge">bonus</span>` : "";
-    out += `<button class="track ${t.nonSong ? "hidden-song" : ""}" data-action="play-track" data-index="${i}" data-uid="${e(t.uid)}">
-      <span class="track-num">${t.pos}</span>
-      <span class="track-body"><span class="track-title">${title}${badge}</span></span>
-      <span class="track-dur">${D.fmtTime(t.duration)}</span>
-      <span class="track-play" aria-hidden="true">${icon("play")}</span>
-    </button>`;
+    out += `<div class="track-wrap">
+      <button class="track ${t.nonSong ? "hidden-song" : ""}" data-action="play-track" data-index="${i}" data-uid="${e(t.uid)}">
+        <span class="track-num">${t.pos}</span>
+        <span class="track-body"><span class="track-title">${title}${badge}</span></span>
+        <span class="track-dur">${D.fmtTime(t.duration)}</span>
+        <span class="track-play" aria-hidden="true">${icon("play")}</span>
+      </button>
+      <button class="track-add" data-action="add-to-playlist" data-index="${i}" aria-label="Add ${e(t.title)} to a playlist">${icon("plus", "xs")}</button>
+    </div>`;
   });
   return out;
 }

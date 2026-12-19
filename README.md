@@ -74,11 +74,11 @@ Everything uses relative paths, so the app also works from the `/<repo-name>/` s
 | **Show pages** | Gradient "poster" art derived from the date, rating + review count alongside each recording (SBD/AUD, remasters, track counts), full setlist with inferred set breaks, encores, segues (`>`) and bonus tracks, hide-tuning/banter switch, tap any track to play from there, add whole show or individual track to queue |
 | **Songs** | ~510 canonical songs with full performance history — every date and setlist position — plus one-tap "play this show", "play a random performance" and "first ever". Raw setlist variants ("Scarlet Begonias*", "s2t02 Scarlett Begonias") are normalized onto Relisten's canonical song list |
 | **Browse** | Eras, decades, years, states/regions, countries, tours and top venues |
-| **Library** | Favorite shows and songs, full listening history (1500 entries, grouped by day) with replay, top songs/years, stats, and JSON backup export/import |
+| **Library** | Favorite shows and songs, custom playlists (build from any track or whole show, rename, shuffle, delete), full listening history (1500 entries, grouped by day) with replay, top songs/years, stats, and JSON backup export/import |
 | **Player** | Persistent mini player + full-screen Now Playing sheet: scrubber, play/pause, next/prev, shuffle, repeat (off/all/one), queue with jump-to-track, volume, sleep timer (15/30/45/60 min or end of track), animated audio-reactive radial visualizer, lock-screen / Control Center metadata via Media Session |
 | **Look & feel** | Deep-space dark theme, Didot-style serif display type, aurora + starfield + film grain, marching bears, generated per-show posters, glassmorphism panels, haptics-free springy motion that respects `prefers-reduced-motion` |
 
-State lives in `localStorage` under `the-other-one.v1` (favorites, history, settings). Nothing is sent to any server we control — there isn't one.
+State lives in `localStorage` under `the-other-one.v1` (favorites, playlists, history, settings). Nothing is sent to any server we control — there isn't one.
 
 ---
 

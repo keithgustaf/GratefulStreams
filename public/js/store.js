@@ -9,12 +9,29 @@ const HISTORY_MAX = 1500;
 const DEFAULTS = () => ({
   favorites: { shows: [], songs: [] },
   history: [],
+  playlists: [],
   settings: {
     installDismissed: false,
     hideNonSongs: true,
     visualizer: true,
     volume: 0.85,
   },
+});
+
+// Stable identity for a track inside a playlist (same recording + file).
+export const trackKey = (t) => (t?.identifier && t?.file ? `${t.identifier}|${t.file}` : "");
+
+// Keep only what's needed to replay the track later.
+const playlistEntry = (t) => ({
+  date: t.date,
+  title: t.title,
+  venue: t.venue,
+  location: t.location || "",
+  sourceId: t.sourceId ?? null,
+  identifier: t.identifier || "",
+  file: t.file || "",
+  duration: Number(t.duration) || 0,
+  setName: t.setName || "",
 });
 
 class Store extends EventTarget {
@@ -36,6 +53,7 @@ class Store extends EventTarget {
         favorites: { ...base.favorites, ...(parsed.favorites || {}) },
         settings: { ...base.settings, ...(parsed.settings || {}) },
         history: Array.isArray(parsed.history) ? parsed.history : [],
+        playlists: Array.isArray(parsed.playlists) ? parsed.playlists : [],
       };
     } catch {
       return DEFAULTS();
@@ -121,6 +139,72 @@ class Store extends EventTarget {
     this.#emit("history", { cleared: true });
   }
 
+  // ---- playlists -------------------------------------------------------
+  get playlists() {
+    return this.state.playlists;
+  }
+  playlist(id) {
+    return this.state.playlists.find((p) => p.id === id) || null;
+  }
+  createPlaylist(name) {
+    const clean = String(name || "").trim().slice(0, 60) || "Untitled playlist";
+    const pl = {
+      id: `pl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+      name: clean,
+      created: Date.now(),
+      tracks: [],
+    };
+    this.state.playlists.unshift(pl);
+    this.save();
+    this.#emit("playlists", { kind: "create", id: pl.id });
+    return pl;
+  }
+  renamePlaylist(id, name) {
+    const pl = this.playlist(id);
+    const clean = String(name || "").trim().slice(0, 60);
+    if (!pl || !clean) return false;
+    pl.name = clean;
+    this.save();
+    this.#emit("playlists", { kind: "rename", id });
+    return true;
+  }
+  deletePlaylist(id) {
+    const i = this.state.playlists.findIndex((p) => p.id === id);
+    if (i < 0) return false;
+    this.state.playlists.splice(i, 1);
+    this.save();
+    this.#emit("playlists", { kind: "delete", id });
+    return true;
+  }
+  addToPlaylist(id, tracks) {
+    const pl = this.playlist(id);
+    if (!pl) return 0;
+    const have = new Set(pl.tracks.map(trackKey));
+    let added = 0;
+    for (const t of tracks || []) {
+      const key = trackKey(t);
+      if (!key || have.has(key)) continue;
+      have.add(key);
+      pl.tracks.push(playlistEntry(t));
+      added++;
+    }
+    if (added) {
+      this.save();
+      this.#emit("playlists", { kind: "add", id, added });
+    }
+    return added;
+  }
+  removeFromPlaylist(id, key) {
+    const pl = this.playlist(id);
+    if (!pl) return false;
+    const i = pl.tracks.findIndex((t) => trackKey(t) === key);
+    if (i < 0) return false;
+    pl.tracks.splice(i, 1);
+    this.save();
+    this.#emit("playlists", { kind: "remove", id });
+    return true;
+  }
+
   // ---- settings --------------------------------------------------------
   setting(key) {
     return this.state.settings[key];
@@ -163,6 +247,7 @@ class Store extends EventTarget {
         exported: new Date().toISOString(),
         favorites: this.state.favorites,
         history: this.state.history,
+        playlists: this.state.playlists,
         settings: this.state.settings,
       },
       null,
@@ -196,10 +281,38 @@ class Store extends EventTarget {
       .slice(0, HISTORY_MAX);
     this.state.favorites = { shows, songs: favSongs };
     this.state.history = history;
+
+    // Merge playlists by id, unioning their tracks.
+    let playlistCount = 0;
+    if (Array.isArray(data.playlists)) {
+      for (const inc of data.playlists) {
+        if (!inc || typeof inc !== "object" || !Array.isArray(inc.tracks)) continue;
+        let pl = inc.id ? this.playlist(inc.id) : null;
+        if (!pl) {
+          pl = {
+            id: inc.id || `pl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+            name: String(inc.name || "Imported playlist").slice(0, 60),
+            created: Number(inc.created) || Date.now(),
+            tracks: [],
+          };
+          this.state.playlists.push(pl);
+        }
+        const have = new Set(pl.tracks.map(trackKey));
+        for (const t of inc.tracks) {
+          const key = trackKey(t);
+          if (!key || have.has(key)) continue;
+          have.add(key);
+          pl.tracks.push(t);
+        }
+        playlistCount++;
+      }
+    }
+
     this.save();
     this.#emit("favorites", { kind: "import" });
     this.#emit("history", { import: true });
-    return { shows: shows.length, songs: favSongs.length, plays: history.length };
+    this.#emit("playlists", { kind: "import" });
+    return { shows: shows.length, songs: favSongs.length, plays: history.length, playlists: playlistCount };
   }
 }
 

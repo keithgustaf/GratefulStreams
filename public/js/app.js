@@ -15,7 +15,7 @@ import {
   isStandalone,
   isIOS,
 } from "./ui.js";
-import { homeHTML, browseHTML, libraryHTML } from "./views.js";
+import { homeHTML, browseHTML, libraryHTML, playlistHTML } from "./views.js";
 import { initSearchState, searchPageHTML, resultsHTML, syncSearchTabs } from "./searchview.js";
 import { showSkeletonHTML, showHTML, songHTML } from "./showview.js";
 import { NowPlayingUI, paintRange } from "./np.js";
@@ -100,10 +100,15 @@ async function route() {
         view.innerHTML = browseHTML();
         break;
       case "library": {
-        const tab = ["favorites", "history", "stats"].includes(params.get("tab"))
+        const tab = ["favorites", "playlists", "history", "stats"].includes(params.get("tab"))
           ? params.get("tab")
           : "favorites";
         view.innerHTML = libraryHTML(tab);
+        break;
+      }
+      case "playlist": {
+        const html = playlistHTML(parts[1] || "");
+        view.innerHTML = html || notFoundHTML();
         break;
       }
       case "show":
@@ -342,6 +347,89 @@ async function replayHistory(index) {
   }
 }
 
+// ------------------------------------------------------------ playlists
+
+let pendingPlaylistTracks = [];
+
+function playlistTracks(pl) {
+  return pl.tracks
+    .map((t) => ({
+      uid: `pl|${t.identifier}|${t.file}`,
+      url: D.audioUrl(t.identifier, t.file),
+      title: t.title,
+      rawTitle: t.title,
+      date: t.date,
+      venue: t.venue,
+      location: t.location || "",
+      duration: Number(t.duration) || 0,
+      file: t.file,
+      identifier: t.identifier,
+      sourceId: t.sourceId,
+      sourceLabel: "",
+      setName: t.setName || "Set",
+      showDate: t.date,
+    }))
+    .filter((t) => t.url);
+}
+
+function playPlaylist(id, { startIndex = 0, shuffle = false } = {}) {
+  const pl = store.playlist(id);
+  if (!pl) return;
+  const tracks = playlistTracks(pl);
+  if (!tracks.length) {
+    toast("This playlist is empty", "info");
+    return;
+  }
+  player.setShuffle(!!shuffle);
+  const idx = Math.max(0, Math.min(startIndex, tracks.length - 1));
+  if (player.playQueue(tracks, idx, { label: "Playlist · " + pl.name })) {
+    toast(`Playing ${pl.name}`, "play");
+  }
+}
+
+function openAddToPlaylist(tracks) {
+  const list = (tracks || []).filter((t) => t?.identifier && t?.file);
+  if (!list.length) return;
+  pendingPlaylistTracks = list;
+  const pls = store.playlists;
+  const rows = pls.length
+    ? pls
+        .map(
+          (pl) => `<button class="q-row" data-action="playlist-add-to" data-id="${e(pl.id)}">
+            <span class="q-idx">${icon("queue", "xs")}</span>
+            <span class="q-main">
+              <span class="q-title">${e(pl.name)}</span>
+              <span class="q-sub">${pl.tracks.length} track${pl.tracks.length === 1 ? "" : "s"}</span>
+            </span>
+            ${icon("plus", "xs")}
+          </button>`
+        )
+        .join("")
+    : `<div class="result-summary">No playlists yet — name one below.</div>`;
+  openModal(`<button class="icon-btn modal-x" data-action="close-modal" aria-label="Close">${icon("x", "sm")}</button>
+    <div class="eyebrow">Playlist</div>
+    <h2>Add ${list.length === 1 ? e(list[0].title) : `${list.length} tracks`}</h2>
+    <div class="pl-pick-list">${rows}</div>
+    <div class="pl-new-row">
+      <input id="new-playlist-name" placeholder="New playlist name" maxlength="60" autocomplete="off" />
+      <button class="btn btn-primary btn-sm" data-action="playlist-create-add">Create</button>
+    </div>`);
+  setTimeout(() => document.getElementById("new-playlist-name")?.focus(), 60);
+}
+
+function openPlaylistNameModal({ id = null } = {}) {
+  const pl = id ? store.playlist(id) : null;
+  openModal(`<button class="icon-btn modal-x" data-action="close-modal" aria-label="Close">${icon("x", "sm")}</button>
+    <div class="eyebrow">${pl ? "Rename" : "New"} playlist</div>
+    <h2>${pl ? "Rename playlist" : "Name your playlist"}</h2>
+    <input class="pl-input" id="playlist-name-input" placeholder="e.g. Dark Star voyages" maxlength="60" autocomplete="off" value="${pl ? e(pl.name) : ""}" />
+    <div class="modal-actions">
+      <button class="btn btn-ghost btn-sm" data-action="close-modal">Cancel</button>
+      <button class="btn btn-primary btn-sm" data-action="playlist-name-save" data-id="${pl ? e(pl.id) : ""}">${pl ? "Save" : "Create"}</button>
+    </div>`);
+  setTimeout(() => document.getElementById("playlist-name-input")?.focus(), 60);
+}
+
 function trip() {
   const pool = D.shows.filter((s) => s.rating >= 8.9 && s.sourceCount >= 4);
   const show = D.pickRandom(1, pool.length ? pool : D.shows);
@@ -576,6 +664,113 @@ document.addEventListener("click", async (ev) => {
       case "replay-history":
         await replayHistory(Number(el.dataset.index));
         break;
+      case "new-playlist":
+        openPlaylistNameModal();
+        break;
+      case "playlist-name-save": {
+        const name = document.getElementById("playlist-name-input")?.value?.trim();
+        if (!name) {
+          toast("Give the playlist a name", "info");
+          break;
+        }
+        const id = el.dataset.id;
+        if (id) {
+          store.renamePlaylist(id, name);
+          closeModal();
+          toast("Playlist renamed", "check");
+          route();
+        } else {
+          const pl = store.createPlaylist(name);
+          closeModal();
+          toast("Playlist created", "check");
+          location.hash = `#/playlist/${encodeURIComponent(pl.id)}`;
+        }
+        break;
+      }
+      case "add-to-playlist": {
+        let tracks = [];
+        if (el.dataset.scope === "np") {
+          tracks = player.track ? [player.track] : [];
+        } else if (el.dataset.index != null && activeShow) {
+          const t = activeShow.tracks[Number(el.dataset.index)];
+          if (t) tracks = [t];
+        }
+        openAddToPlaylist(tracks);
+        break;
+      }
+      case "add-show-to-playlist": {
+        const date = el.dataset.date;
+        if (activeShow && activeShow.date === date) {
+          openAddToPlaylist(activeShow.tracks);
+        } else if (date) {
+          loadPlayable(date)
+            .then((ctx) => openAddToPlaylist(ctx.tracks))
+            .catch(() => toast("Couldn't load that show", "info"));
+        }
+        break;
+      }
+      case "playlist-add-to": {
+        const n = store.addToPlaylist(el.dataset.id, pendingPlaylistTracks);
+        pendingPlaylistTracks = [];
+        closeModal();
+        toast(n ? `Added ${n} track${n === 1 ? "" : "s"} to playlist` : "Already in that playlist", n ? "check" : "info");
+        break;
+      }
+      case "playlist-create-add": {
+        const name = document.getElementById("new-playlist-name")?.value?.trim();
+        if (!name) {
+          toast("Give the playlist a name", "info");
+          break;
+        }
+        const pl = store.createPlaylist(name);
+        const n = store.addToPlaylist(pl.id, pendingPlaylistTracks);
+        pendingPlaylistTracks = [];
+        closeModal();
+        toast(`Created “${pl.name}” with ${n} track${n === 1 ? "" : "s"}`, "check");
+        break;
+      }
+      case "playlist-play": {
+        const i = el.dataset.index != null ? Number(el.dataset.index) : 0;
+        playPlaylist(el.dataset.id, { startIndex: i });
+        break;
+      }
+      case "playlist-shuffle":
+        playPlaylist(el.dataset.id, { shuffle: true });
+        break;
+      case "playlist-remove": {
+        const id = el.dataset.id;
+        store.removeFromPlaylist(id, el.dataset.key);
+        const y = window.scrollY;
+        const html = playlistHTML(id);
+        if (html) {
+          view.innerHTML = html;
+          window.scrollTo(0, y);
+        }
+        toast("Removed from playlist", "trash");
+        break;
+      }
+      case "playlist-rename":
+        openPlaylistNameModal({ id: el.dataset.id });
+        break;
+      case "playlist-delete": {
+        const pl = store.playlist(el.dataset.id);
+        if (!pl) break;
+        openModal(`<button class="icon-btn modal-x" data-action="close-modal" aria-label="Close">${icon("x", "sm")}</button>
+          <h2>Delete “${e(pl.name)}”?</h2>
+          <p>This removes the playlist and its ${pl.tracks.length} track${pl.tracks.length === 1 ? "" : "s"} from this device. The shows and songs stay in the archive.</p>
+          <div class="modal-actions">
+            <button class="btn btn-ghost btn-sm" data-action="close-modal">Cancel</button>
+            <button class="btn btn-primary btn-sm" data-action="playlist-delete-confirm" data-id="${e(pl.id)}">${icon("trash", "sm")} Delete</button>
+          </div>`);
+        break;
+      }
+      case "playlist-delete-confirm": {
+        store.deletePlaylist(el.dataset.id);
+        closeModal();
+        toast("Playlist deleted", "trash");
+        location.hash = "#/library?tab=playlists";
+        break;
+      }
       case "clear-history":
         confirmClearHistory();
         break;
@@ -782,6 +977,12 @@ document.addEventListener("keydown", (ev) => {
         searchState.limit = 40;
         runSearch();
       }
+    } else if (ev.key === "Enter" && ev.target.id === "playlist-name-input") {
+      ev.preventDefault();
+      document.querySelector('[data-action="playlist-name-save"]')?.click();
+    } else if (ev.key === "Enter" && ev.target.id === "new-playlist-name") {
+      ev.preventDefault();
+      document.querySelector('[data-action="playlist-create-add"]')?.click();
     }
     return;
   }
