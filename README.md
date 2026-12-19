@@ -88,9 +88,10 @@ State lives in `localStorage` under `the-other-one.v1` (favorites, history, sett
 grateful dead/
 ├─ package.json                 scripts: serve, build:index, build:icons
 ├─ README.md
+├─ assets/gratefulstreamslogo.png  master logo (source for all generated icons)
 ├─ scripts/
 │  ├─ build-index.mjs           builds public/data/* from the Relisten API (+ disk cache)
-│  ├─ make-icons.mjs            pure-Node PNG/SVG icon generator (no deps)
+│  ├─ make-icons.mjs            pure-Node icon generator: resizes the logo into every PNG/SVG (no deps)
 │  └─ serve.mjs                 tiny static file server with correct MIME types
 ├─ .cache/relisten/             raw API responses used by build-index (safe to delete)
 └─ public/                      ← deploy this folder
@@ -98,7 +99,7 @@ grateful dead/
    ├─ manifest.webmanifest
    ├─ sw.js                      service worker (precache + runtime caching)
    ├─ css/app.css
-   ├─ icons/                     icon.svg, icon-180/192/512.png, favicon-64.png
+   ├─ icons/                     icon.svg, icon-180/192/512.png, logo.png, favicon-64.png
    ├─ js/
    │  ├─ app.js                  router, actions, boot
    │  ├─ data.js                 catalog loading, search, setlist helpers, posters

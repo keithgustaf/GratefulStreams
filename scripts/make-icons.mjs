@@ -1,13 +1,16 @@
-// Generates the PWA / iOS home-screen icons as PNGs (no dependencies)
-// plus the matching SVG favicon. Run: node scripts/make-icons.mjs
-import { deflateSync } from "node:zlib";
-import { writeFileSync, mkdirSync } from "node:fs";
+// Generates the PWA / iOS home-screen icons, the favicon and the in-app logo
+// from assets/gratefulstreamslogo.png (no dependencies).
+// Run: node scripts/make-icons.mjs
+import { deflateSync, inflateSync } from "node:zlib";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outDir = resolve(here, "../public/icons");
 mkdirSync(outDir, { recursive: true });
+const SOURCE = resolve(here, "../assets/gratefulstreamslogo.png");
+const BG = [8, 6, 15]; // #08060f, matches the app theme
 
 // ---------- PNG encoder ----------
 const crcTable = (() => {
@@ -42,7 +45,7 @@ function encodePNG(width, height, rgba) {
   const raw = Buffer.alloc((stride + 1) * height);
   for (let y = 0; y < height; y++) {
     raw[y * (stride + 1)] = 0;
-    rgba.copy ? rgba.copy(raw, y * (stride + 1) + 1, y * stride, (y + 1) * stride) : raw.set(rgba.subarray(y * stride, (y + 1) * stride), y * (stride + 1) + 1);
+    rgba.copy(raw, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
   }
   const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   return Buffer.concat([
@@ -53,206 +56,141 @@ function encodePNG(width, height, rgba) {
   ]);
 }
 
-// ---------- vector helpers (all coordinates in 0..1, y down) ----------
-const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
-const mix = (a, b, t) => a + (b - a) * t;
-const smooth = (e0, e1, x) => {
-  const t = clamp((x - e0) / (e1 - e0));
-  return t * t * (3 - 2 * t);
-};
-const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-const mix3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
-
-// Lightning bolt polygon
-const BOLT = [
-  [0.60, 0.065],
-  [0.225, 0.56],
-  [0.445, 0.56],
-  [0.335, 0.935],
-  [0.785, 0.425],
-  [0.555, 0.425],
-  [0.735, 0.065],
-];
-function inPoly(x, y, poly) {
-  let inside = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+// ---------- PNG decoder (8-bit, non-interlaced, RGBA/RGB/gray) ----------
+function paeth(a, b, c) {
+  const p = a + b - c;
+  const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+  return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+}
+function decodePNG(file) {
+  const b = readFileSync(file);
+  if (b.readUInt32BE(0) !== 0x89504e47) throw new Error("Not a PNG");
+  let off = 8, width = 0, height = 0, depth = 0, colorType = 0, interlace = 0;
+  const idat = [];
+  while (off < b.length) {
+    const len = b.readUInt32BE(off);
+    const type = b.subarray(off + 4, off + 8).toString("ascii");
+    const data = b.subarray(off + 8, off + 8 + len);
+    if (type === "IHDR") {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      depth = data[8];
+      colorType = data[9];
+      interlace = data[12];
+    } else if (type === "IDAT") idat.push(data);
+    else if (type === "IEND") break;
+    off += 12 + len;
   }
-  return inside;
-}
-function distSeg(px, py, ax, ay, bx, by) {
-  const dx = bx - ax, dy = by - ay;
-  const t = clamp(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1));
-  return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
-}
-function distPolyEdge(x, y, poly) {
-  let d = 9;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) d = Math.min(d, distSeg(x, y, poly[j][0], poly[j][1], poly[i][0], poly[i][1]));
-  return d;
-}
-
-// deterministic stars
-let seed = 1977;
-function rnd() {
-  seed = (seed * 1664525 + 1013904223) >>> 0;
-  return seed / 4294967296;
-}
-const STARS = Array.from({ length: 90 }, () => ({ x: rnd(), y: rnd(), r: 0.0012 + rnd() * 0.0042, a: 0.25 + rnd() * 0.7, p: rnd() * 6.28 }));
-const DUST = Array.from({ length: 26 }, () => ({ x: rnd(), y: rnd(), r: 0.012 + rnd() * 0.03, a: 0.04 + rnd() * 0.07 }));
-
-// colour of the artwork at a point (without antialiasing)
-const C_TOP = hex("#2a1160");
-const C_MID = hex("#120a2c");
-const C_BOT = hex("#060410");
-const C_GOLD_HI = hex("#fff1bd");
-const C_GOLD = hex("#f5bf55");
-const C_GOLD_LO = hex("#e08a22");
-const C_RING = hex("#f2b64b");
-
-function shade(x, y) {
-  // background: diagonal gradient + soft radial glow behind the bolt
-  let col = mix3(C_TOP, C_MID, smooth(0.0, 0.55, y * 0.65 + x * 0.35));
-  col = mix3(col, C_BOT, smooth(0.45, 1.0, y));
-  const vign = smooth(0.95, 0.25, Math.hypot(x - 0.5, y - 0.5));
-  col = mix3(col, C_BOT, (1 - vign) * 0.55);
-
-  // nebulae / aurora blobs
-  const b1 = Math.exp(-(((x - 0.18) ** 2) / 0.06 + ((y - 0.2) ** 2) / 0.05));
-  col = mix3(col, hex("#ff3d8d"), b1 * 0.34);
-  const b2 = Math.exp(-(((x - 0.86) ** 2) / 0.07 + ((y - 0.74) ** 2) / 0.07));
-  col = mix3(col, hex("#2fd6ff"), b2 * 0.3);
-  const b3 = Math.exp(-(((x - 0.5) ** 2) / 0.16 + ((y - 0.5) ** 2) / 0.18));
-  col = mix3(col, hex("#7a3cff"), b3 * 0.22);
-
-  // stars & dust
-  for (const s of STARS) {
-    const d = Math.hypot(x - s.x, y - s.y);
-    if (d < s.r * 2.4) {
-      const k = (1 - smooth(s.r * 0.4, s.r * 2.4, d)) * s.a;
-      col = mix3(col, hex("#fff6dc"), k);
+  if (depth !== 8 || interlace !== 0) throw new Error(`Unsupported PNG (depth ${depth}, interlace ${interlace})`);
+  const channels = { 0: 1, 2: 3, 4: 2, 6: 4 }[colorType];
+  if (!channels) throw new Error(`Unsupported color type ${colorType}`);
+  const raw = inflateSync(Buffer.concat(idat));
+  const stride = width * channels;
+  const px = Buffer.alloc(width * height * 4);
+  let prev = Buffer.alloc(stride);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    const line = Buffer.from(raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)));
+    for (let i = 0; i < stride; i++) {
+      const a = i >= channels ? line[i - channels] : 0;
+      const up = prev[i];
+      const c = i >= channels ? prev[i - channels] : 0;
+      if (filter === 1) line[i] = (line[i] + a) & 0xff;
+      else if (filter === 2) line[i] = (line[i] + up) & 0xff;
+      else if (filter === 3) line[i] = (line[i] + ((a + up) >> 1)) & 0xff;
+      else if (filter === 4) line[i] = (line[i] + paeth(a, up, c)) & 0xff;
     }
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      if (channels === 4) {
+        px[i] = line[x * 4]; px[i + 1] = line[x * 4 + 1]; px[i + 2] = line[x * 4 + 2]; px[i + 3] = line[x * 4 + 3];
+      } else if (channels === 3) {
+        px[i] = line[x * 3]; px[i + 1] = line[x * 3 + 1]; px[i + 2] = line[x * 3 + 2]; px[i + 3] = 255;
+      } else if (channels === 2) {
+        px[i] = px[i + 1] = px[i + 2] = line[x * 2]; px[i + 3] = line[x * 2 + 1];
+      } else {
+        px[i] = px[i + 1] = px[i + 2] = line[x]; px[i + 3] = 255;
+      }
+    }
+    prev = line;
   }
-  for (const d of DUST) {
-    const dd = Math.hypot(x - d.x, y - d.y);
-    if (dd < d.r) col = mix3(col, hex("#ffe9c0"), (1 - smooth(d.r * 0.2, d.r, dd)) * d.a);
-  }
-
-  // halo ring
-  const rr = Math.hypot(x - 0.5, y - 0.5);
-  const ringD = Math.abs(rr - 0.375);
-  const ringW = 0.014;
-  if (ringD < ringW + 0.006) {
-    const ang = Math.atan2(y - 0.5, x - 0.5);
-    const shimmer = 0.55 + 0.45 * Math.cos(ang * 2 + 0.9);
-    const inside = 1 - smooth(ringW - 0.004, ringW + 0.006, ringD);
-    col = mix3(col, C_RING, inside * (0.35 + 0.5 * shimmer));
-    if (ringD < ringW * 0.35) col = mix3(col, C_GOLD_HI, inside * 0.5 * shimmer);
-  }
-  const ring2 = Math.abs(rr - 0.425);
-  if (ring2 < 0.004) col = mix3(col, C_RING, (1 - smooth(0.001, 0.004, ring2)) * 0.35);
-
-  // bolt: soft glow first
-  const dBolt = distPolyEdge(x, y, BOLT);
-  const inBolt = inPoly(x, y, BOLT);
-  const glow = Math.exp(-dBolt * 16) * (inBolt ? 0 : 0.55);
-  if (glow > 0.01) col = mix3(col, C_GOLD, glow * 0.42);
-
-  if (inBolt) {
-    const t = clamp((y - 0.06) / 0.88);
-    let g = mix3(C_GOLD_HI, C_GOLD, smooth(0.0, 0.5, t));
-    g = mix3(g, C_GOLD_LO, smooth(0.55, 1.0, t));
-    // subtle diagonal sheen
-    const sheen = 0.5 + 0.5 * Math.sin((x * 0.8 + y * 0.6) * 22);
-    g = mix3(g, C_GOLD_HI, sheen * 0.12);
-    // crisp bevel highlight near top-left edges
-    const edge = smooth(0.0, 0.006, dBolt);
-    g = mix3(C_GOLD_HI, g, 0.35 + 0.65 * edge);
-    col = g;
-  }
-  return col;
+  return { width, height, data: px };
 }
 
-function render(size, { rounded = false, safeScale = 1 } = {}) {
-  const SS = 4; // supersampling per axis
-  const buf = Buffer.alloc(size * size * 4);
-  for (let py = 0; py < size; py++) {
-    for (let px = 0; px < size; px++) {
-      let r = 0, g = 0, b = 0, a = 0;
-      for (let sy = 0; sy < SS; sy++) {
-        for (let sx = 0; sx < SS; sx++) {
-          const ux = (px + (sx + 0.5) / SS) / size;
-          const uy = (py + (sy + 0.5) / SS) / size;
-          // optional mascot-style safe inset (not used for full-bleed iOS icons)
-          const x = (ux - 0.5) / safeScale + 0.5;
-          const y = (uy - 0.5) / safeScale + 0.5;
-          let alpha = 1;
-          if (rounded) {
-            const qx = Math.abs(ux - 0.5) - 0.5 + 0.22, qy = Math.abs(uy - 0.5) - 0.5 + 0.22;
-            const d = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - 0.22;
-            alpha = 1 - smooth(-0.004, 0.004, d);
-          }
-          if (alpha <= 0) continue;
-          const c = x < 0 || y < 0 || x > 1 || y > 1 ? [6, 4, 16] : shade(x, y);
-          r += c[0] * alpha;
-          g += c[1] * alpha;
-          b += c[2] * alpha;
-          a += alpha;
+// ---------- box-filter resize (alpha-weighted) ----------
+function resize(src, size) {
+  const { width: sw, height: sh, data } = src;
+  const out = Buffer.alloc(size * size * 4);
+  const scale = sw / size;
+  for (let y = 0; y < size; y++) {
+    const y0 = Math.floor(y * scale), y1 = Math.max(y0 + 1, Math.floor((y + 1) * scale));
+    for (let x = 0; x < size; x++) {
+      const x0 = Math.floor(x * scale), x1 = Math.max(x0 + 1, Math.floor((x + 1) * scale));
+      let r = 0, g = 0, b = 0, a = 0, n = 0;
+      for (let yy = y0; yy < y1 && yy < sh; yy++) {
+        for (let xx = x0; xx < x1 && xx < sw; xx++) {
+          const i = (yy * sw + xx) * 4;
+          const A = data[i + 3] / 255;
+          r += data[i] * A; g += data[i + 1] * A; b += data[i + 2] * A; a += A; n++;
         }
       }
-      const n = SS * SS;
-      const i = (py * size + px) * 4;
-      const A = a / n;
-      buf[i] = Math.round(r / (a || 1));
-      buf[i + 1] = Math.round(g / (a || 1));
-      buf[i + 2] = Math.round(b / (a || 1));
-      buf[i + 3] = Math.round(A * 255);
+      const o = (y * size + x) * 4;
+      out[o] = a ? Math.round(r / a) : 0;
+      out[o + 1] = a ? Math.round(g / a) : 0;
+      out[o + 2] = a ? Math.round(b / a) : 0;
+      out[o + 3] = Math.round((a / n) * 255);
     }
   }
-  return encodePNG(size, size, buf);
+  return { width: size, height: size, data: out };
 }
 
-// Full-bleed opaque icons (iOS applies its own mask; Android uses maskable too)
-for (const size of [180, 192, 512]) {
-  const png = render(size);
-  writeFileSync(resolve(outDir, `icon-${size}.png`), png);
-  console.log(`wrote icon-${size}.png (${png.length} bytes)`);
+// Composite the logo centred on an opaque square canvas.
+// `fill` = fraction of the icon the logo spans.
+function compose(src, size, fill, bg = BG) {
+  const logo = resize(src, Math.round(size * fill));
+  const out = Buffer.alloc(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    out[i * 4] = bg[0]; out[i * 4 + 1] = bg[1]; out[i * 4 + 2] = bg[2]; out[i * 4 + 3] = 255;
+  }
+  const off = Math.floor((size - logo.width) / 2);
+  for (let y = 0; y < logo.height; y++) {
+    for (let x = 0; x < logo.width; x++) {
+      const si = (y * logo.width + x) * 4;
+      const di = ((y + off) * size + (x + off)) * 4;
+      const A = logo.data[si + 3] / 255;
+      out[di] = Math.round(logo.data[si] * A + out[di] * (1 - A));
+      out[di + 1] = Math.round(logo.data[si + 1] * A + out[di + 1] * (1 - A));
+      out[di + 2] = Math.round(logo.data[si + 2] * A + out[di + 2] * (1 - A));
+      out[di + 3] = 255;
+    }
+  }
+  return out;
 }
-// favicon (transparent rounded)
-const fav = render(64, { rounded: true });
-writeFileSync(resolve(outDir, "favicon-64.png"), fav);
-console.log(`wrote favicon-64.png (${fav.length} bytes)`);
 
-// ---------- SVG favicon ----------
-const boltPath = BOLT.map(([x, y], i) => `${i ? "L" : "M"}${(x * 512).toFixed(1)} ${(y * 512).toFixed(1)}`).join(" ") + " Z";
-const starsSvg = STARS.slice(0, 38)
-  .map((s) => `<circle cx="${(s.x * 512).toFixed(1)}" cy="${(s.y * 512).toFixed(1)}" r="${(s.r * 512 * 1.4).toFixed(1)}" fill="#fff6dc" opacity="${(s.a * 0.9).toFixed(2)}"/>`)
-  .join("");
+// ---------- generate ----------
+const src = decodePNG(SOURCE);
+console.log(`source: ${src.width}x${src.height}`);
+const write = (name, png) => {
+  writeFileSync(resolve(outDir, name), png);
+  console.log(`wrote ${name} (${png.length} bytes)`);
+};
+
+// iOS applies its own rounded-rect mask, so keep a little breathing room.
+write("icon-180.png", encodePNG(180, 180, compose(src, 180, 0.86)));
+// Any-purpose + maskable share this file; keep inside the 80% safe zone.
+write("icon-192.png", encodePNG(192, 192, compose(src, 192, 0.78)));
+write("icon-512.png", encodePNG(512, 512, compose(src, 512, 0.78)));
+// In-app header/footer mark, kept transparent so it sits on the glass panels.
+write("logo.png", encodePNG(192, 192, resize(src, 192).data));
+
+// Favicon: transparent corners so it works on light and dark tab bars.
+const fav = resize(src, 64);
+write("favicon-64.png", encodePNG(64, 64, fav.data));
+
+// SVG favicon that embeds a compact raster of the logo.
+const embedded = encodePNG(96, 96, resize(src, 96).data);
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0.4" y2="1">
-      <stop offset="0" stop-color="#2a1160"/><stop offset="0.55" stop-color="#120a2c"/><stop offset="1" stop-color="#060410"/>
-    </linearGradient>
-    <radialGradient id="neb1" cx="0.2" cy="0.2" r="0.45"><stop offset="0" stop-color="#ff3d8d" stop-opacity="0.5"/><stop offset="1" stop-color="#ff3d8d" stop-opacity="0"/></radialGradient>
-    <radialGradient id="neb2" cx="0.85" cy="0.78" r="0.45"><stop offset="0" stop-color="#2fd6ff" stop-opacity="0.45"/><stop offset="1" stop-color="#2fd6ff" stop-opacity="0"/></radialGradient>
-    <radialGradient id="core" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#7a3cff" stop-opacity="0.45"/><stop offset="1" stop-color="#7a3cff" stop-opacity="0"/></radialGradient>
-    <linearGradient id="gold" x1="0.3" y1="0" x2="0.6" y2="1">
-      <stop offset="0" stop-color="#fff1bd"/><stop offset="0.5" stop-color="#f5bf55"/><stop offset="1" stop-color="#e08a22"/>
-    </linearGradient>
-    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="14"/></filter>
-    <clipPath id="r"><rect width="512" height="512" rx="112"/></clipPath>
-  </defs>
-  <g clip-path="url(#r)">
-    <rect width="512" height="512" fill="url(#bg)"/>
-    <rect width="512" height="512" fill="url(#neb1)"/>
-    <rect width="512" height="512" fill="url(#neb2)"/>
-    <rect width="512" height="512" fill="url(#core)"/>
-    ${starsSvg}
-    <circle cx="256" cy="256" r="192" fill="none" stroke="#f2b64b" stroke-width="7" opacity="0.65"/>
-    <circle cx="256" cy="256" r="218" fill="none" stroke="#f2b64b" stroke-width="2" opacity="0.35"/>
-    <path d="${boltPath}" fill="#f5bf55" opacity="0.65" filter="url(#glow)"/>
-    <path d="${boltPath}" fill="url(#gold)" stroke="#fff1bd" stroke-width="2" stroke-linejoin="round"/>
-  </g>
+  <image width="512" height="512" href="data:image/png;base64,${embedded.toString("base64")}"/>
 </svg>`;
 writeFileSync(resolve(outDir, "icon.svg"), svg);
-console.log("wrote icon.svg");
+console.log(`wrote icon.svg (${Buffer.byteLength(svg)} bytes)`);

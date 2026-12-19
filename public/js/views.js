@@ -1,6 +1,6 @@
 // Home, Browse and Library pages.
 
-import { icon, bolt, bear } from "./icons.js";
+import { icon, bear } from "./icons.js";
 import * as D from "./data.js";
 import { store } from "./store.js";
 import {
@@ -78,7 +78,7 @@ export function homeHTML() {
     <header class="home-hero">
       <div class="hero-top">
         <div class="brand">
-          <span class="brand-bolt">${bolt()}</span>
+          <img class="brand-logo" src="icons/logo.png" alt="" width="44" height="44" />
           <div>
             <div class="brand-title">GRATEFUL DEAD</div>
             <div class="brand-sub">GRATEFUL STREAMS · LIVE ARCHIVE</div>
@@ -127,7 +127,7 @@ export function homeHTML() {
     </section>
 
     <footer class="foot">
-      <div class="foot-brand">${bolt()} GRATEFUL STREAMS</div>
+      <div class="foot-brand"><img class="foot-logo" src="icons/logo.png" alt="" width="18" height="18" /> GRATEFUL STREAMS</div>
       <p>Audio streams from the Internet Archive's Live Music Archive, with setlist and venue data via Relisten and jerrygarcia.com. Fan ratings come from archive.org reviewers. This is a personal, non-commercial fan project — not affiliated with the Grateful Dead or Rhino.</p>
       <p>Catalog: ${fmtNum(meta.shows)} shows · ${fmtNum(meta.songs)} songs · ${fmtNum(meta.sources)} recordings · 1965–1995.<br>
       Your favorites and listening history stay on this device. <button class="link" data-action="open-install">Add to Home Screen</button> for the full app feel.</p>
