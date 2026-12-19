@@ -1,8 +1,8 @@
 {
-  "name": "the-other-one",
+  "name": "grateful-streams",
   "version": "1.0.0",
   "private": true,
-  "description": "The Other One — an iOS-friendly Grateful Dead live-show player and field guide (PWA).",
+  "description": "Grateful Streams — an iOS-friendly Grateful Dead live-show player and field guide (PWA).",
   "type": "module",
   "scripts": {
     "build:index": "node scripts/build-index.mjs",

@@ -81,7 +81,7 @@ export function homeHTML() {
           <span class="brand-bolt">${bolt()}</span>
           <div>
             <div class="brand-title">GRATEFUL DEAD</div>
-            <div class="brand-sub">THE OTHER ONE · LIVE ARCHIVE</div>
+            <div class="brand-sub">GRATEFUL STREAMS · LIVE ARCHIVE</div>
           </div>
         </div>
         <button class="icon-btn solid" data-action="open-install" aria-label="About &amp; install">${icon("info")}</button>
@@ -127,7 +127,7 @@ export function homeHTML() {
     </section>
 
     <footer class="foot">
-      <div class="foot-brand">${bolt()} THE OTHER ONE</div>
+      <div class="foot-brand">${bolt()} GRATEFUL STREAMS</div>
       <p>Audio streams from the Internet Archive's Live Music Archive, with setlist and venue data via Relisten and jerrygarcia.com. Fan ratings come from archive.org reviewers. This is a personal, non-commercial fan project — not affiliated with the Grateful Dead or Rhino.</p>
       <p>Catalog: ${fmtNum(meta.shows)} shows · ${fmtNum(meta.songs)} songs · ${fmtNum(meta.sources)} recordings · 1965–1995.<br>
       Your favorites and listening history stay on this device. <button class="link" data-action="open-install">Add to Home Screen</button> for the full app feel.</p>

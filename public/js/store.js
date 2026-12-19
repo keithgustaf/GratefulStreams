@@ -1,6 +1,8 @@
 // Persistent local state: favorites, listening history, settings.
 // Stored in localStorage so it survives offline and works in iOS standalone mode.
 
+// Kept from the app's original name so existing favorites/history survive the
+// rename to Grateful Streams.
 const KEY = "the-other-one.v1";
 const HISTORY_MAX = 1500;
 
@@ -157,7 +159,7 @@ class Store extends EventTarget {
   exportJSON() {
     return JSON.stringify(
       {
-        app: "the-other-one",
+        app: "grateful-streams",
         exported: new Date().toISOString(),
         favorites: this.state.favorites,
         history: this.state.history,

@@ -1,4 +1,4 @@
-# The Other One · Grateful Dead Live
+# Grateful Streams · Grateful Dead Live
 
 A visually cosmic, iOS-friendly player and field guide for **2,064 Grateful Dead concerts (1965–1995)**.
 Search by year, city, song, venue, tour or fan rating, stream any of the 18,000+ recordings from the Internet Archive, and keep favorites and a listening history — all in a no-build-step PWA that installs to the iPhone Home Screen.

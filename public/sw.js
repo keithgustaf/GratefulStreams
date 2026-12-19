@@ -1,11 +1,11 @@
-/* The Other One — service worker
+/* Grateful Streams — service worker
  * Caches the app shell, catalog and songs index for fast/offline use,
  * and keeps show setlists stale-while-revalidate.
  * Audio (archive.org) and Relisten API calls are never intercepted.
  *
  * Bump CACHE_VERSION whenever you rebuild the catalog/songs data or ship shell changes.
  */
-const CACHE_VERSION = "v3";
+const CACHE_VERSION = "v4";
 const SHELL_CACHE = `tio-shell-${CACHE_VERSION}`;
 const DATA_CACHE = `tio-data-${CACHE_VERSION}`;
 const SHOWS_CACHE = `tio-shows-${CACHE_VERSION}`;
@@ -93,7 +93,7 @@ async function navigationStrategy(request) {
       (await cache.match(abs("index.html"))) || (await cache.match(abs("./"))) || (await cache.match(request, { ignoreSearch: true }));
     if (cached) return cached;
     return new Response(
-      "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><body style='background:#08060f;color:#f5efe6;font-family:system-ui;padding:2rem'><h1>The Other One is offline</h1><p>Reconnect once to finish downloading the app, then it will work offline.</p></body>",
+      "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><body style='background:#08060f;color:#f5efe6;font-family:system-ui;padding:2rem'><h1>Grateful Streams is offline</h1><p>Reconnect once to finish downloading the app, then it will work offline.</p></body>",
       { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } }
     );
   }

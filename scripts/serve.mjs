@@ -1,4 +1,4 @@
-// Tiny zero-dependency static server for The Other One.
+// Tiny zero-dependency static server for Grateful Streams.
 // Usage: node scripts/serve.mjs   (PORT=8080 to change the port)
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
@@ -62,7 +62,7 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`\n  The Other One is running\n`);
+  console.log(`\n  Grateful Streams is running\n`);
   console.log(`  Local:    http://localhost:${PORT}/`);
   for (const list of Object.values(networkInterfaces())) {
     for (const ni of list || []) {

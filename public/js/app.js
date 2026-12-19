@@ -1,4 +1,4 @@
-// The Other One — Grateful Dead live archive player.
+// Grateful Streams — Grateful Dead live archive player.
 // Router, actions, playback orchestration and bootstrap.
 
 import { icon } from "./icons.js";
@@ -386,7 +386,7 @@ function openInstallModal() {
   const standalone = isStandalone();
   let body;
   if (standalone) {
-    body = `<p>You're all set — The Other One is running as an installed app. Your favorites and listening history live on this device.</p>`;
+    body = `<p>You're all set — Grateful Streams is running as an installed app. Your favorites and listening history live on this device.</p>`;
   } else if (isIOS()) {
     body = `<ol>
         <li>Open this page in <b>Safari</b>.</li>
@@ -424,7 +424,7 @@ function exportData() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `the-other-one-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `grateful-streams-backup-${new Date().toISOString().slice(0, 10)}.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();

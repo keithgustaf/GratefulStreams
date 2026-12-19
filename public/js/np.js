@@ -72,7 +72,7 @@ export class NowPlayingUI {
     if (!bar) return;
     if (!p.hasQueue) {
       bar.hidden = true;
-      document.title = "The Other One · Grateful Dead Live";
+      document.title = "Grateful Streams · Grateful Dead Live";
       return;
     }
     bar.hidden = false;
@@ -85,7 +85,7 @@ export class NowPlayingUI {
     if (title) title.textContent = t.title;
     if (sub) sub.textContent = `${t.venue} · ${D.shortDate(t.date)}`;
     if (toggle) toggle.innerHTML = icon(p.playing ? "pause" : "play");
-    document.title = `${t.title} · The Other One`;
+    document.title = `${t.title} · Grateful Streams`;
   }
 
   updateControls() {
