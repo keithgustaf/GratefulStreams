@@ -3,6 +3,18 @@
 
 import { store } from "./store.js";
 
+// iOS suspends Web Audio contexts when the app is backgrounded. Once the
+// audio element is routed through an AudioContext, that suspension stops
+// playback when you swipe back to the Home Screen. Plain <audio> playback
+// continues in the background, so on iOS we never create the analyser graph
+// and the visualizer falls back to its synthetic animation.
+function isIOS() {
+  const ua = navigator.userAgent || "";
+  if (/iPhone|iPad|iPod/i.test(ua)) return true;
+  // iPadOS 13+ reports itself as macOS.
+  return (navigator.maxTouchPoints || 0) > 1 && /Mac/i.test(navigator.platform || "");
+}
+
 class Player extends EventTarget {
   constructor(audio) {
     super();
@@ -58,9 +70,13 @@ class Player extends EventTarget {
         this.logged = true;
         this.#logHistory(this.track);
       }
+      if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing";
       this.#emit("state");
     });
-    a.addEventListener("pause", () => this.#emit("state"));
+    a.addEventListener("pause", () => {
+      if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "paused";
+      this.#emit("state");
+    });
     a.addEventListener("timeupdate", () => this.#emit("time"));
     a.addEventListener("durationchange", () => this.#emit("time"));
     a.addEventListener("loadedmetadata", () => this.#emit("time"));
@@ -324,6 +340,7 @@ class Player extends EventTarget {
   // ---- analyser --------------------------------------------------------
   #ensureAnalyser() {
     if (this.analyser) return;
+    if (isIOS()) return; // keep background playback working on iPhone/iPad
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     try {

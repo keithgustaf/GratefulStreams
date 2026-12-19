@@ -5,7 +5,7 @@
  *
  * Bump CACHE_VERSION whenever you rebuild the catalog/songs data or ship shell changes.
  */
-const CACHE_VERSION = "v2";
+const CACHE_VERSION = "v3";
 const SHELL_CACHE = `tio-shell-${CACHE_VERSION}`;
 const DATA_CACHE = `tio-data-${CACHE_VERSION}`;
 const SHOWS_CACHE = `tio-shows-${CACHE_VERSION}`;
