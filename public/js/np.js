@@ -59,10 +59,15 @@ export class NowPlayingUI {
     this.updateBar();
     if (this._open) {
       this._queueSig = "";
+      const prev = this.overlay.querySelector(".np");
+      const scrolled = prev ? prev.scrollTop : 0;
       this.overlay.innerHTML = `<div class="np">${this.#html()}</div>`;
       this.startViz();
       this.updateTime();
       this.updateControls();
+      // Keep the reader where they were in the setlist.
+      const np = this.overlay.querySelector(".np");
+      if (np) np.scrollTop = scrolled;
     }
   }
 
@@ -163,35 +168,56 @@ export class NowPlayingUI {
     const p = this.player;
     const list = document.getElementById("np-queue-list");
     if (!list) return;
-    const upcoming = [];
-    for (let i = p.orderPos; i < p.order.length && upcoming.length < 60; i++) {
-      upcoming.push(p.order[i]);
-    }
-    const sig = `${upcoming.join(",")}|${p.index}|${p.queue.length}|${p.shuffle}`;
+    const sig = `${p.queue.length}|${p.order.length}|${p.index}|${p.orderPos}|${p.shuffle}`;
     if (sig === this._queueSig) return;
     this._queueSig = sig;
 
     const count = document.getElementById("np-qcount");
     if (count) count.textContent = `${p.orderPos + 1} of ${p.queue.length}`;
 
-    if (!upcoming.length) {
-      list.innerHTML = `<div class="result-summary">End of queue</div>`;
+    if (!p.queue.length) {
+      list.innerHTML = `<div class="result-summary">Nothing queued</div>`;
       return;
     }
-    list.innerHTML = upcoming
-      .map((qi, k) => {
-        const t = p.queue[qi];
-        const cur = qi === p.index;
-        return `<button class="q-row ${cur ? "current" : ""}" data-action="queue-jump" data-index="${qi}">
-          <span class="q-idx">${cur ? icon("wave", "xs") : k + 1}</span>
+
+    // The whole setlist, past and future, in play order.
+    const MAX = 300;
+    const shown = Math.min(p.queue.length, MAX);
+    let html = "";
+    let prevName = null;
+    let shownEncore = false;
+    let shownFiller = false;
+    const divider = (label) => `<div class="q-set">${e(label)}</div>`;
+    for (let pos = 0; pos < shown; pos++) {
+      const qi = p.order[pos];
+      const t = p.queue[qi];
+      if (!t) continue;
+      const cur = qi === p.index;
+      const past = pos < p.orderPos && !cur;
+      if (!p.shuffle) {
+        if (t.filler && !shownFiller) {
+          html += divider("Bonus tracks");
+          shownFiller = true;
+        } else if (t.encore && !shownEncore && !t.filler) {
+          html += divider("Encore");
+          shownEncore = true;
+        }
+        const namedSet = t.setName && !/^set(\s*\d+)?$/i.test(t.setName);
+        if (pos === 0 && namedSet) html += divider(t.setName);
+        else if (pos > 0 && t.setName !== prevName && namedSet && !t.encore && !t.filler) html += divider(t.setName);
+        prevName = t.setName;
+      }
+      html += `<button class="q-row ${cur ? "current" : ""} ${past ? "played" : ""}" data-action="queue-jump" data-index="${qi}">
+          <span class="q-idx">${cur ? icon("wave", "xs") : pos + 1}</span>
           <span class="q-main">
             <span class="q-title">${D.titleHTML(t.title)}</span>
             <span class="q-sub">${e(t.setName || "Set")} · ${e(t.venue)}</span>
           </span>
           <span class="q-dur">${D.fmtTime(t.duration)}</span>
         </button>`;
-      })
-      .join("");
+    }
+    if (p.queue.length > shown) html += `<div class="result-summary">…and ${p.queue.length - shown} more</div>`;
+    list.innerHTML = html;
   }
 
   // ---- scrubbing -------------------------------------------------------
@@ -291,7 +317,7 @@ export class NowPlayingUI {
       </div>
 
       <section class="np-queue" id="np-queue">
-        <h3>Up next <span id="np-qcount"></span></h3>
+        <h3>${p.context?.date ? "Setlist" : "Queue"} <span id="np-qcount"></span></h3>
         <div id="np-queue-list"></div>
       </section>`;
   }

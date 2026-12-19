@@ -755,9 +755,12 @@ input[type="range"].range::-moz-range-thumb { width: 14px; height: 14px; border-
 .np-queue { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
 .np-queue h3 { font-family: var(--serif); font-size: 20px; font-weight: 700; margin: 0 0 8px; display: flex; align-items: baseline; gap: 8px; }
 .np-queue h3 span { font-family: var(--sans); font-size: 11px; font-weight: 600; color: var(--dim); }
+.q-set { font-size: 10px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--dim); padding: 14px 6px 3px; }
 .q-row { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-radius: 12px; width: 100%; text-align: left; }
 .q-row:hover { background: var(--glass); }
 .q-row.current { background: rgba(242, 182, 75, 0.1); }
+.q-row.played { opacity: 0.5; }
+.q-row.played .q-title { font-weight: 500; }
 .q-row .q-idx { width: 22px; font-size: 11px; color: var(--dim); text-align: right; flex: none; }
 .q-row.current .q-idx { color: var(--gold); }
 .q-row .q-main { flex: 1; min-width: 0; }
