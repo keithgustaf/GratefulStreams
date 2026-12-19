@@ -19,6 +19,15 @@ class Player extends EventTarget {
   constructor(audio) {
     super();
     this.audio = audio;
+    // Second element that quietly buffers the next track so the handoff
+    // between songs is instant instead of a network round-trip.
+    this.spare = document.createElement("audio");
+    this.spare.crossOrigin = "anonymous";
+    this.spare.preload = "auto";
+    this.spare.setAttribute("playsinline", "");
+    document.body.appendChild(this.spare);
+    this.preloadIndex = null;
+    this.pendingWrapStart = null;
     this.queue = [];
     this.index = -1;
     this.order = [];
@@ -34,9 +43,12 @@ class Player extends EventTarget {
     this.ctx = null;
     this.sourceNode = null;
     this.analyser = null;
+    this.analyserFor = null;
+    this.sources = null;
 
-    this.audio.volume = Math.min(1, Math.max(0, Number(store.setting("volume")) || 0.85));
-    this.#bindAudio();
+    this.#applyVolume();
+    this.#bindAudio(this.audio);
+    this.#bindAudio(this.spare);
     this.#bindMediaSession();
   }
 
@@ -62,9 +74,11 @@ class Player extends EventTarget {
   }
 
   // ---- audio bindings --------------------------------------------------
-  #bindAudio() {
-    const a = this.audio;
+  // Both elements share these handlers; only events from the active one count.
+  #bindAudio(a) {
+    const active = () => a === this.audio;
     a.addEventListener("playing", () => {
+      if (!active()) return;
       this.error = null;
       if (!this.logged && this.track) {
         this.logged = true;
@@ -74,14 +88,28 @@ class Player extends EventTarget {
       this.#emit("state");
     });
     a.addEventListener("pause", () => {
+      if (!active()) return;
       if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "paused";
       this.#emit("state");
     });
-    a.addEventListener("timeupdate", () => this.#emit("time"));
-    a.addEventListener("durationchange", () => this.#emit("time"));
-    a.addEventListener("loadedmetadata", () => this.#emit("time"));
-    a.addEventListener("ended", () => this.#handleEnded());
+    a.addEventListener("timeupdate", () => {
+      if (!active()) return;
+      this.#emit("time");
+      this.#maybePreload();
+    });
+    a.addEventListener("durationchange", () => {
+      if (active()) this.#emit("time");
+    });
+    a.addEventListener("loadedmetadata", () => {
+      if (!active()) return;
+      this.#emit("time");
+      this.#maybePreload();
+    });
+    a.addEventListener("ended", () => {
+      if (active()) this.#handleEnded();
+    });
     a.addEventListener("error", () => {
+      if (!active()) return;
       const t = this.track;
       this.error = "Couldn't load audio. Check your connection.";
       this.#emit("error", { message: this.error, track: t });
@@ -136,6 +164,8 @@ class Player extends EventTarget {
     this.queue = playable;
     this.context = context;
     this.error = null;
+    this.pendingWrapStart = null;
+    this.#cancelPreload();
     this.#rebuildOrder(startIndex);
     this.#emit("queue");
     this.#load(this.order[this.orderPos], true);
@@ -151,6 +181,8 @@ class Player extends EventTarget {
     }
     const start = this.queue.length;
     this.queue.push(...playable);
+    this.pendingWrapStart = null;
+    this.#cancelPreload();
     const current = this.index;
     if (this.shuffle) {
       const newIdx = playable.map((_, i) => start + i);
@@ -176,6 +208,8 @@ class Player extends EventTarget {
     this.audio.pause();
     this.audio.removeAttribute("src");
     this.audio.load();
+    this.#cancelPreload();
+    this.pendingWrapStart = null;
     this.queue = [];
     this.order = [];
     this.index = -1;
@@ -193,6 +227,7 @@ class Player extends EventTarget {
     this.index = index;
     this.logged = false;
     this.error = null;
+    this.#cancelPreload();
     this.audio.src = track.url;
     this.#updateMediaSession(track);
     this.#emit("track", { track });
@@ -230,7 +265,20 @@ class Player extends EventTarget {
 
   #handleEnded() {
     this.#emit("state");
-    this.next(true);
+    if (this.repeat === "one") {
+      this.audio.currentTime = 0;
+      this.play();
+      return;
+    }
+    const target = this.#takeNext();
+    if (target == null) {
+      // End of queue: leave the last track queued, paused at the end.
+      this.#emit("state");
+      return;
+    }
+    // If the next track is already buffered, hand off to it instantly.
+    if (this.preloadIndex === target) this.#handoff(target);
+    else this.#load(target, true);
   }
 
   next(auto = false) {
@@ -240,21 +288,107 @@ class Player extends EventTarget {
       this.play();
       return;
     }
+    const target = this.#takeNext();
+    if (target == null) {
+      if (auto) this.#emit("state");
+      return;
+    }
+    this.#load(target, true);
+  }
+
+  // Advance the queue position and return the queue index to play next.
+  #takeNext() {
+    if (!this.queue.length) return null;
     if (this.orderPos < this.order.length - 1) {
       this.orderPos++;
-      this.#load(this.order[this.orderPos], true);
-      return;
+      this.pendingWrapStart = null;
+      return this.order[this.orderPos];
     }
     if (this.repeat === "all") {
-      const n = this.queue.length;
-      const start = this.shuffle ? Math.floor(Math.random() * n) : 0;
+      const start = this.pendingWrapStart ?? (this.shuffle ? Math.floor(Math.random() * this.queue.length) : 0);
       this.#rebuildOrder(start);
-      this.#load(this.order[this.orderPos], true);
-      return;
+      this.pendingWrapStart = null;
+      return this.order[this.orderPos];
     }
-    if (!auto) return;
-    // End of queue: leave the last track queued, paused at the end.
-    this.#emit("state");
+    return null;
+  }
+
+  // The queue index #takeNext() would return, without consuming it.
+  #peekNext() {
+    if (!this.queue.length || !this.order.length) return null;
+    if (this.orderPos < this.order.length - 1) return this.order[this.orderPos + 1];
+    if (this.repeat === "all") {
+      if (this.pendingWrapStart == null) {
+        this.pendingWrapStart = this.shuffle ? Math.floor(Math.random() * this.queue.length) : 0;
+      }
+      return this.pendingWrapStart;
+    }
+    return null;
+  }
+
+  // ---- seamless transitions -------------------------------------------
+  #preloadNext() {
+    const target = this.#peekNext();
+    if (target == null) return;
+    if (this.preloadIndex === target && this.spare.getAttribute("src")) return;
+    const track = this.queue[target];
+    if (!track?.url) return;
+    this.preloadIndex = target;
+    this.spare.src = track.url;
+    this.spare.load();
+  }
+
+  #cancelPreload() {
+    this.preloadIndex = null;
+    if (this.spare.getAttribute("src")) {
+      this.spare.removeAttribute("src");
+      this.spare.load();
+    }
+  }
+
+  #maybePreload() {
+    if (this.repeat === "one") return;
+    const a = this.audio;
+    if (!this.track || a.paused) return;
+    const d = isFinite(a.duration) && a.duration > 0 ? a.duration : this.track.duration || 0;
+    if (!d || d - a.currentTime > 30) return;
+    this.#preloadNext();
+  }
+
+  // Swap the pre-buffered element in as the active player.
+  #handoff(target) {
+    const finished = this.audio;
+    this.audio = this.spare;
+    this.spare = finished;
+    this.preloadIndex = null;
+    this.index = target;
+    this.logged = false;
+    this.error = null;
+    finished.pause();
+    this.#applyVolume();
+    this.#updateMediaSession(this.track);
+    this.#emit("track", { track: this.track });
+    this.#emit("time");
+    this.#ensureAnalyser();
+    const p = this.audio.play();
+    if (p && typeof p.then === "function") {
+      p.catch((err) => {
+        if (err?.name === "AbortError") return;
+        // iOS can refuse autoplay on a freshly swapped element; fall back to
+        // loading the track into the element that just finished.
+        const blocked = this.audio;
+        this.audio = this.spare;
+        this.spare = blocked;
+        this.#load(target, true);
+      });
+    }
+  }
+
+  #applyVolume() {
+    const stored = store.setting("volume");
+    const vol = stored == null ? 0.85 : Math.max(0, Math.min(1, Number(stored)));
+    this.audio.volume = vol;
+    this.audio.muted = vol === 0;
   }
 
   prev() {
@@ -282,14 +416,15 @@ class Player extends EventTarget {
 
   setVolume(v) {
     const vol = Math.max(0, Math.min(1, Number(v)));
-    this.audio.volume = vol;
-    this.audio.muted = vol === 0;
     store.setSetting("volume", vol);
+    this.#applyVolume();
     this.#emit("state");
   }
 
   setShuffle(on) {
     this.shuffle = !!on;
+    this.pendingWrapStart = null;
+    this.#cancelPreload();
     if (this.queue.length) {
       if (this.shuffle) {
         this.#rebuildOrder(this.index >= 0 ? this.index : 0);
@@ -303,6 +438,8 @@ class Player extends EventTarget {
 
   setRepeat(mode) {
     this.repeat = mode;
+    this.pendingWrapStart = null;
+    this.#cancelPreload();
     this.#emit("state");
   }
 
@@ -339,18 +476,31 @@ class Player extends EventTarget {
 
   // ---- analyser --------------------------------------------------------
   #ensureAnalyser() {
-    if (this.analyser) return;
     if (isIOS()) return; // keep background playback working on iPhone/iPad
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     try {
-      this.ctx = new AC();
-      this.sourceNode = this.ctx.createMediaElementSource(this.audio);
-      this.analyser = this.ctx.createAnalyser();
-      this.analyser.fftSize = 128;
-      this.analyser.smoothingTimeConstant = 0.82;
-      this.sourceNode.connect(this.analyser);
-      this.analyser.connect(this.ctx.destination);
+      if (!this.ctx) {
+        this.ctx = new AC();
+        this.analyser = this.ctx.createAnalyser();
+        this.analyser.fftSize = 128;
+        this.analyser.smoothingTimeConstant = 0.82;
+        this.analyser.connect(this.ctx.destination);
+        this.sources = new WeakMap();
+      }
+      if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+      // The active element can change when tracks hand off, so re-route the
+      // analyser to whichever element is playing now.
+      if (this.analyserFor === this.audio) return;
+      this.sourceNode?.disconnect();
+      let src = this.sources.get(this.audio);
+      if (!src) {
+        src = this.ctx.createMediaElementSource(this.audio);
+        this.sources.set(this.audio, src);
+      }
+      src.connect(this.analyser);
+      this.sourceNode = src;
+      this.analyserFor = this.audio;
     } catch (err) {
       console.warn("Web Audio unavailable:", err);
       this.analyser = null;
