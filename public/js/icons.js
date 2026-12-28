@@ -77,23 +77,61 @@ export function bolt(cls = "") {
   return `<svg class="ic bolt ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.4 1.8 4.6 13.6h5.7L9.4 22.2l9.6-12.6h-6.3z" fill="currentColor"/></svg>`;
 }
 
-/** Small marching bear silhouette. */
+/** Marching bear — the Grateful Dead's striding, upright bear, facing left. */
 export function bear(cls = "") {
-  return `<svg class="bear ${cls}" viewBox="0 0 48 34" aria-hidden="true">
-    <g fill="currentColor">
-      <ellipse cx="24" cy="20" rx="10.5" ry="8.2"/>
-      <circle cx="24" cy="9.2" r="5.6"/>
-      <circle cx="19.2" cy="4.6" r="2.5"/>
-      <circle cx="28.8" cy="4.6" r="2.5"/>
-      <ellipse cx="24" cy="11.6" rx="2.4" ry="1.9" fill="var(--bg, #08060f)" opacity=".55"/>
-      <circle cx="21.7" cy="8" r=".8" fill="var(--bg, #08060f)"/>
-      <circle cx="26.3" cy="8" r=".8" fill="var(--bg, #08060f)"/>
-      <rect x="13.5" y="18" width="4.4" height="15" rx="2.2"/>
-      <rect x="30.1" y="18" width="4.4" height="15" rx="2.2"/>
-      <rect x="19" y="25.5" width="4.6" height="8.5" rx="2.3"/>
-      <rect x="24.4" y="25.5" width="4.6" height="8.5" rx="2.3"/>
-      <path d="M14.5 17.5c-4.5-1-8 1-9.5 5 3 1.2 6.4.6 8.8-1.6z"/>
-      <path d="M33.5 17.5c4.5-1 8 1 9.5 5-3 1.2-6.4.6-8.8-1.6z"/>
+  return `<svg class="bear ${cls}" viewBox="0 0 64 48" aria-hidden="true">
+    <g fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M39.5 26Q46 24.4 50 20" fill="none" stroke-width="5.4"/>
+      <circle cx="48.8" cy="29.4" r="3" stroke="none"/>
+      <ellipse cx="34" cy="28" rx="13" ry="11" stroke="none"/>
+      <path d="M40 34.5Q44.5 39 45.6 43.6" fill="none" stroke-width="6.4"/>
+      <ellipse cx="46.6" cy="44.6" rx="4" ry="2.4" stroke="none"/>
+      <path d="M30 34.5Q27 39 25.4 43.6" fill="none" stroke-width="6.4"/>
+      <ellipse cx="23.4" cy="44.6" rx="4" ry="2.4" stroke="none"/>
+      <circle cx="19.5" cy="16.8" r="8.2" stroke="none"/>
+      <circle cx="13.8" cy="9.6" r="3.2" stroke="none"/>
+      <circle cx="21.6" cy="7.6" r="3.3" stroke="none"/>
+      <ellipse cx="10.8" cy="19.4" rx="5.9" ry="4.3" stroke="none"/>
+      <path d="M27 24Q19.5 25.6 13.4 32.4" fill="none" stroke-width="5.4"/>
+      <circle cx="13.2" cy="32.4" r="3.1" stroke="none"/>
+    </g>
+    <g fill="var(--bg, #08060f)">
+      <circle cx="13.8" cy="9.6" r="1.35"/>
+      <circle cx="21.6" cy="7.6" r="1.45"/>
+      <circle cx="15.2" cy="14.4" r="1.2"/>
+      <ellipse cx="6.6" cy="17.8" rx="2.2" ry="1.6"/>
+    </g>
+    <g fill="none" stroke="var(--bg, #08060f)" stroke-linecap="round" stroke-width="1.25">
+      <path d="M6.8 21.6Q10.4 23.6 14.4 21.8"/>
+      <path d="M25.6 21.4Q22.6 22.8 19.8 25.6"/>
+    </g>
+  </svg>`;
+}
+
+/** Terrapin — the turtle from Terrapin Station, marching left with a patterned shell. */
+export function turtle(cls = "") {
+  return `<svg class="bear turtle ${cls}" viewBox="0 0 64 48" aria-hidden="true">
+    <g fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M51 32.5Q55.5 33.5 57.5 35.8Q55 36.6 51 36Z" stroke="none"/>
+      <path d="M18.5 29.5Q12.5 27.2 9.2 25.2" fill="none" stroke-width="5.6"/>
+      <ellipse cx="8.6" cy="24.2" rx="5.8" ry="4.8" stroke="none"/>
+      <path d="M15 32C15 16.5 23 6.8 33.5 6.8C44 6.8 52 16.5 52 32Z" stroke="none"/>
+      <rect x="12.5" y="29.5" width="42" height="5.6" rx="2.8" stroke="none"/>
+      <ellipse cx="33.5" cy="35.6" rx="14.5" ry="3" stroke="none"/>
+      <path d="M22.5 35.5Q20.5 39.5 19 44.5" fill="none" stroke-width="6"/>
+      <path d="M44 35.5Q46 39.5 47 44.5" fill="none" stroke-width="6"/>
+    </g>
+    <g fill="var(--bg, #08060f)">
+      <circle cx="7.4" cy="22.8" r="1.2"/>
+    </g>
+    <g fill="none" stroke="var(--bg, #08060f)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.3">
+      <path d="M3.8 26.2Q6.6 27.8 9.8 26.4"/>
+      <path d="M14.2 30.2H52.8"/>
+      <path d="M28 11.3L31.8 13.4V17.6L28 19.7L24.2 17.6V13.4Z"/>
+      <path d="M39 11.3L42.8 13.4V17.6L39 19.7L35.2 17.6V13.4Z"/>
+      <path d="M23 19.3L26.8 21.4V25.6L23 27.7L19.2 25.6V21.4Z"/>
+      <path d="M33.5 19.3L37.3 21.4V25.6L33.5 27.7L29.7 25.6V21.4Z"/>
+      <path d="M44 19.3L47.8 21.4V25.6L44 27.7L40.2 25.6V21.4Z"/>
     </g>
   </svg>`;
 }

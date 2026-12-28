@@ -1,6 +1,6 @@
 // Home, Browse and Library pages.
 
-import { icon, bear } from "./icons.js";
+import { icon, bear, turtle } from "./icons.js";
 import * as D from "./data.js";
 import { store, trackKey } from "./store.js";
 import {
@@ -25,7 +25,9 @@ const ERA_DEFS = [
 const fmtNum = (n) => Number(n || 0).toLocaleString("en-US");
 
 function bearsRow() {
-  const track = `<div class="bears-track">${Array.from({ length: 9 }, () => bear()).join("")}</div>`;
+  // Bears and Terrapin turtles alternate; an even count keeps the loop seamless.
+  const unit = Array.from({ length: 14 }, (_, i) => (i % 2 ? turtle() : bear())).join("");
+  const track = `<div class="bears-track">${unit}</div>`;
   return `<div class="bears" aria-hidden="true">${track}${track}</div>`;
 }
 

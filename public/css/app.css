@@ -332,13 +332,14 @@ img, svg { display: block; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
 .bears {
-  display: flex; gap: 26px; overflow: hidden; margin: 26px -18px 0; padding: 10px 0 2px;
+  display: flex; gap: 24px; overflow: hidden; margin: 26px -18px 0; padding: 10px 0 2px;
   mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
-  opacity: 0.55;
+  opacity: 0.62;
 }
-.bears-track { display: flex; gap: 26px; flex: none; animation: march 26s linear infinite; }
-.bears .bear { width: 26px; height: 19px; color: #ffcf8a; }
+.bears-track { display: flex; align-items: center; gap: 24px; flex: none; animation: march 26s linear infinite; }
+.bears .bear { width: 34px; height: 25.5px; color: #ffcf8a; }
+.bears .bear.turtle { color: #9fe3c0; }
 @keyframes march { from { transform: translateX(0); } to { transform: translateX(-100%); } }
 
 .install-banner {
