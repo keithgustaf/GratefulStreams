@@ -682,6 +682,33 @@ function buildSongIndex(shows, canonicalSongs) {
 
 // ---------------------------------------------------------------- extraction
 
+const DERIVATIVE_MP3_RE = /^(.*)_(?:vbr|\d+kb)\.mp3$/i;
+
+/**
+ * Relisten sometimes lists both archive.org derivatives of the same track
+ * (e.g. "song_vbr.mp3" and "song.mp3") as separate tracks. Drop the derivative
+ * copy when the plain file exists, otherwise shows play every song twice.
+ */
+function dedupeTracks(sets) {
+  const files = new Set();
+  for (const set of sets || []) {
+    for (const t of set.tracks || []) {
+      const url = String(t.mp3_url || "");
+      if (url) files.add(decodeURIComponent(url.split("/").pop() || ""));
+    }
+  }
+  const keep = (t) => {
+    const url = String(t.mp3_url || "");
+    const file = url ? decodeURIComponent(url.split("/").pop() || "") : "";
+    const m = file.match(DERIVATIVE_MP3_RE);
+    return !(m && files.has(`${m[1]}.mp3`));
+  };
+  return (sets || []).map((set) => ({
+    ...set,
+    tracks: (set.tracks || []).filter(keep),
+  }));
+}
+
 function extractSets(sources) {
   // Prefer a soundboard with the most complete setlist.
   const candidates = sources
@@ -698,7 +725,7 @@ function extractSets(sources) {
   const chosen = candidates[0];
   if (!chosen) return { sourceId: null, sets: [] };
 
-  const sets = chosen.sets.map((set, setIndex) => {
+  const sets = dedupeTracks(chosen.sets).map((set, setIndex) => {
     let inEncore = !!set.is_encore;
     let inFiller = false;
     const tracks = (set.tracks || [])
@@ -797,7 +824,7 @@ async function main() {
       desc: clean(s.source),
       lineage: clean(s.lineage),
       identifier: clean(s.upstream_identifier),
-      tracks: (s.sets || []).reduce((n, set) => n + (set.tracks?.length || 0), 0),
+      tracks: dedupeTracks(s.sets).reduce((n, set) => n + (set.tracks?.length || 0), 0),
     }));
 
     // Best source first for display.

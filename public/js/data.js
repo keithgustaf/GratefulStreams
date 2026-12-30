@@ -474,27 +474,53 @@ export async function getShow(date) {
 export async function getFullShow(date) {
   if (fullShowCache.has(date)) return fullShowCache.get(date);
   const raw = await fetchJSON(`${API}/shows/${date}`);
-  const sources = (raw.sources || []).map((s) => ({
-    id: s.id,
-    sbd: !!s.is_soundboard,
-    remaster: !!s.is_remaster,
-    rating: Number(s.avg_rating) || 0,
-    reviews: Number(s.num_reviews ?? s.review_count) || 0,
-    taper: String(s.taper || "").trim(),
-    desc: String(s.source || "").trim(),
-    lineage: String(s.lineage || "").trim(),
-    identifier: String(s.upstream_identifier || "").trim(),
-    tracks: (s.sets || []).reduce((n, set) => n + (set.tracks?.length || 0), 0),
-    liveSets: setsFromLiveSource(s),
-  }));
+  const sources = (raw.sources || []).map((s) => {
+    const liveSets = setsFromLiveSource(s);
+    return {
+      id: s.id,
+      sbd: !!s.is_soundboard,
+      remaster: !!s.is_remaster,
+      rating: Number(s.avg_rating) || 0,
+      reviews: Number(s.num_reviews ?? s.review_count) || 0,
+      taper: String(s.taper || "").trim(),
+      desc: String(s.source || "").trim(),
+      lineage: String(s.lineage || "").trim(),
+      identifier: String(s.upstream_identifier || "").trim(),
+      tracks: liveSets.reduce((n, set) => n + set.tracks.length, 0),
+      liveSets,
+    };
+  });
   sources.sort((a, b) => Number(b.sbd) - Number(a.sbd) || b.rating - a.rating || b.reviews - a.reviews);
   const full = { sources, setsBySource: new Map(sources.map((s) => [s.id, s.liveSets])) };
   fullShowCache.set(date, full);
   return full;
 }
 
+const DERIVATIVE_MP3_RE = /^(.*)_(?:vbr|\d+kb)\.mp3$/i;
+
+/**
+ * Relisten sometimes lists both archive.org derivatives of the same track
+ * (e.g. "song_vbr.mp3" and "song.mp3") as separate tracks. Drop the derivative
+ * copy when the plain file exists, otherwise shows play every song twice.
+ */
+function dropDerivativeDuplicates(sets) {
+  const files = new Set();
+  for (const set of sets || []) {
+    for (const t of set.tracks || []) {
+      if (t.f) files.add(t.f);
+    }
+  }
+  return (sets || []).map((set) => ({
+    ...set,
+    tracks: (set.tracks || []).filter((t) => {
+      const m = String(t.f || "").match(DERIVATIVE_MP3_RE);
+      return !(m && files.has(`${m[1]}.mp3`));
+    }),
+  }));
+}
+
 function setsFromLiveSource(source) {
-  return (source.sets || []).map((set, si) => {
+  const sets = (source.sets || []).map((set, si) => {
     let encoreMode = !!set.is_encore;
     let fillerMode = false;
     const tracks = (set.tracks || [])
@@ -522,6 +548,7 @@ function setsFromLiveSource(source) {
       tracks,
     };
   });
+  return dropDerivativeDuplicates(sets);
 }
 
 /**
@@ -556,7 +583,7 @@ export function audioUrl(identifier, file) {
  */
 export function makeTracks(show, source, sets, { hideJunk = true } = {}) {
   const out = [];
-  sets.forEach((set, si) => {
+  dropDerivativeDuplicates(sets).forEach((set, si) => {
     let pos = 0;
     (set.tracks || []).forEach((track, ti) => {
       if (hideJunk && isJunkTitle(track.t)) return;
